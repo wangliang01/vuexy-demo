@@ -36,7 +36,7 @@ export default defineConfig({
         },
       },
     }),
-    VueDevTools(),
+    ...(process.env.ENABLE_VUE_DEVTOOLS === '1' ? [VueDevTools()] : []),
     vueJsx(),
 
     // Docs: https://github.com/vuetifyjs/vuetify-loader/tree/master/packages/vite-plugin
@@ -112,6 +112,11 @@ export default defineConfig({
     chunkSizeWarningLimit: 5000,
   },
   optimizeDeps: {
+    include: [
+      '@sindresorhus/is',
+      'msw',
+      'ofetch',
+    ],
     exclude: ['vuetify'],
     entries: [
       './src/**/*.vue',
