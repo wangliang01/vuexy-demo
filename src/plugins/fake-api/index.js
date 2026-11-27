@@ -1,32 +1,80 @@
 import { setupWorker } from 'msw/browser'
 
-// Handlers
-import { handlerAppBarSearch } from '@db/app-bar-search/index'
-import { handlerAppsAcademy } from '@db/apps/academy/index'
-import { handlerAppsCalendar } from '@db/apps/calendar/index'
-import { handlerAppsChat } from '@db/apps/chat/index'
-import { handlerAppsEcommerce } from '@db/apps/ecommerce/index'
-import { handlerAppsEmail } from '@db/apps/email/index'
-import { handlerAppsInvoice } from '@db/apps/invoice/index'
-import { handlerAppsKanban } from '@db/apps/kanban/index'
-import { handlerAppLogistics } from '@db/apps/logistics/index'
-import { handlerAppsPermission } from '@db/apps/permission/index'
-import { handlerAppsUsers } from '@db/apps/users/index'
-import { handlerAuth } from '@db/auth/index'
-import { handlerDashboard } from '@db/dashboard/index'
-import { handlerPagesDatatable } from '@db/pages/datatable/index'
-import { handlerPagesFaq } from '@db/pages/faq/index'
-import { handlerPagesHelpCenter } from '@db/pages/help-center/index'
-import { handlerPagesProfile } from '@db/pages/profile/index'
+// Start loading the mock API in the background while the app renders.
+const workerReady = (async () => {
+  const [
+    { handlerAppBarSearch },
+    { handlerAppsAcademy },
+    { handlerAppsCalendar },
+    { handlerAppsChat },
+    { handlerAppsEcommerce },
+    { handlerAppsEmail },
+    { handlerAppsInvoice },
+    { handlerAppsKanban },
+    { handlerAppLogistics },
+    { handlerAppsPermission },
+    { handlerAppsUsers },
+    { handlerAuth },
+    { handlerDashboard },
+    { handlerPagesDatatable },
+    { handlerPagesFaq },
+    { handlerPagesHelpCenter },
+    { handlerPagesProfile },
+  ] = await Promise.all([
+    import('@db/app-bar-search/index'),
+    import('@db/apps/academy/index'),
+    import('@db/apps/calendar/index'),
+    import('@db/apps/chat/index'),
+    import('@db/apps/ecommerce/index'),
+    import('@db/apps/email/index'),
+    import('@db/apps/invoice/index'),
+    import('@db/apps/kanban/index'),
+    import('@db/apps/logistics/index'),
+    import('@db/apps/permission/index'),
+    import('@db/apps/users/index'),
+    import('@db/auth/index'),
+    import('@db/dashboard/index'),
+    import('@db/pages/datatable/index'),
+    import('@db/pages/faq/index'),
+    import('@db/pages/help-center/index'),
+    import('@db/pages/profile/index'),
+  ])
 
-const worker = setupWorker(...handlerAppsEcommerce, ...handlerAppsAcademy, ...handlerAppsInvoice, ...handlerAppsUsers, ...handlerAppsEmail, ...handlerAppsCalendar, ...handlerAppsChat, ...handlerAppsPermission, ...handlerPagesHelpCenter, ...handlerPagesProfile, ...handlerPagesFaq, ...handlerPagesDatatable, ...handlerAppBarSearch, ...handlerAppLogistics, ...handlerAuth, ...handlerAppsKanban, ...handlerDashboard)
-export default function () {
+  const worker = setupWorker(
+    ...handlerAppsEcommerce,
+    ...handlerAppsAcademy,
+    ...handlerAppsInvoice,
+    ...handlerAppsUsers,
+    ...handlerAppsEmail,
+    ...handlerAppsCalendar,
+    ...handlerAppsChat,
+    ...handlerAppsPermission,
+    ...handlerPagesHelpCenter,
+    ...handlerPagesProfile,
+    ...handlerPagesFaq,
+    ...handlerPagesDatatable,
+    ...handlerAppBarSearch,
+    ...handlerAppLogistics,
+    ...handlerAuth,
+    ...handlerAppsKanban,
+    ...handlerDashboard,
+  )
+
   const workerUrl = `${import.meta.env.BASE_URL ?? '/'}mockServiceWorker.js`
-
-  worker.start({
+  await worker.start({
     serviceWorker: {
       url: workerUrl,
     },
     onUnhandledRequest: 'bypass',
   })
+})().catch(err => {
+  console.error('[fake-api] Failed to start mock worker:', err)
+})
+
+export function ensureApiReady() {
+  return workerReady
+}
+
+export default function () {
+  // Keep the plugin hook so registration order stays unchanged.
 }

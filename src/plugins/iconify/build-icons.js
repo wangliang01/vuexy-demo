@@ -11,10 +11,17 @@
  * For Iconify Tools documentation visit https://docs.iconify.design/tools/tools2/
  */
 import { promises as fs } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 // Installation: npm install --save-dev @iconify/tools @iconify/utils @iconify/json @iconify/iconify
 import { cleanupSVG, importDirectory, isEmptyColor, parseColors, runSVGO } from '@iconify/tools';
 import { getIcons, getIconsCSS, stringToIcon } from '@iconify/utils';
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+let usedIconClasses = new Set();
+async function loadUsedIconClasses() {
+    usedIconClasses = await collectUsedIconClasses(projectRoot);
+}
+
 const sources = {
     svg: [
     // {
@@ -43,17 +50,11 @@ const sources = {
         require.resolve('@iconify-json/tabler/icons.json'),
         {
             filename: require.resolve('@iconify-json/mdi/icons.json'),
-            icons: [
-                'close-circle',
-                'language-javascript',
-                'language-typescript',
-            ],
+            icons: ['close-circle', 'language-javascript', 'language-typescript'].filter(name => usedIconClasses.has(`mdi-${name}`)),
         },
         {
             filename: require.resolve('@iconify-json/fa/icons.json'),
-            icons: [
-                'circle',
-            ],
+            icons: ['circle'].filter(name => usedIconClasses.has(`fa-${name}`)),
         },
         // Custom file with only few icons
         // {
@@ -71,6 +72,7 @@ const sources = {
 // File to save bundle to
 const target = join(__dirname, 'icons.css');
 (async function () {
+    await loadUsedIconClasses();
     // Create directory for output if missing
     const dir = dirname(target);
     try {
@@ -121,8 +123,12 @@ const target = join(__dirname, 'icons.css');
                 allIcons.push(filteredContent);
             }
             else {
-                // Collect all icons from the JSON file
-                allIcons.push(content);
+                // Collect only icons referenced by the project to keep the first-load CSS small
+                const usedNames = [...usedIconClasses]
+                    .filter(className => className.startsWith(`${content.prefix}-`))
+                    .map(className => className.slice(content.prefix.length + 1));
+                const filteredContent = getIcons(content, usedNames);
+                allIcons.push(filteredContent || { ...content, icons: {} });
             }
         }
     }
@@ -186,10 +192,41 @@ const target = join(__dirname, 'icons.css');
         .join('\n');
     // Save the CSS to a file
     await fs.writeFile(target, cssContent, 'utf8');
-    console.log(`Saved CSS to ${target}!`);
+    console.log(`Saved CSS to ${target}! (${usedIconClasses.size} icon classes referenced by source)`);
 })().catch(err => {
     console.error(err);
 });
+
+/**
+ * Collect icon class names referenced anywhere in src/ and themeConfig.js.
+ * Icon names are always static strings in this project, including data arrays
+ * used by dynamic :icon bindings.
+ */
+async function collectUsedIconClasses(root) {
+    const files = [];
+    async function walk(dir) {
+        for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+            const path = join(dir, entry.name);
+            if (entry.isDirectory()) {
+                if (entry.name !== 'iconify')
+                    await walk(path);
+            }
+            else if (/\.(vue|js|ts|jsx|tsx|json|scss|css|html)$/.test(entry.name))
+                files.push(path);
+        }
+    }
+    await walk(join(root, 'src'));
+    files.push(join(root, 'themeConfig.js'));
+
+    const used = new Set();
+    for (const file of files) {
+        const content = await fs.readFile(file, 'utf8').catch(() => '');
+        for (const match of content.matchAll(/\b((?:tabler|mdi|fa)-[a-z0-9-]+)/g))
+            used.add(match[1]);
+    }
+    return used;
+}
+
 /**
  * Sort icon names by prefix
  */
