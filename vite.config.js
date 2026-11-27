@@ -116,6 +116,7 @@ export default defineConfig({
       '@sindresorhus/is',
       'msw',
       'ofetch',
+      'vue3-apexcharts',
     ],
     exclude: ['vuetify'],
     entries: [
