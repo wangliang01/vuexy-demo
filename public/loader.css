@@ -8,7 +8,8 @@ html {
 }
 
 #loading-bg {
-  position: absolute;
+  position: fixed;
+  z-index: 9999;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -17,6 +18,15 @@ html {
   block-size: 100%;
   gap: 1rem 0;
   inline-size: 100%;
+  inset: 0;
+  transition: opacity 200ms ease;
+}
+
+#loading-bg.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
+  visibility: hidden;
 }
 
 .loading {
